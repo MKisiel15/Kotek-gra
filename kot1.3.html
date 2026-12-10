@@ -1,0 +1,1973 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mój Kotek 3D">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+    <title>Mój Kotek 3D • Wirtualny Pupilek</title>
+
+    <!-- Dynamiczne tagi ikony PWA (generowane natychmiast przy starcie) -->
+    <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="512x512" href="">
+    <link id="faviconLink" rel="icon" type="image/png" sizes="512x512" href="">
+    <link id="manifestLink" rel="manifest" href="">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+        }
+        .safe-top {
+            padding-top: max(56px, calc(env(safe-area-inset-top) + 14px));
+        }
+        .safe-bottom {
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+            50% { box-shadow: 0 0 25px rgba(244, 114, 182, 0.65); }
+        }
+        .center-btn-glow {
+            animation: pulseGlow 3s infinite;
+        }
+        /* Pogodowe tła dla Krakowa */
+        .weather-clear-day { background: linear-gradient(135deg, #0284c7 0%, #38bdf8 60%, #fde047 100%); }
+        .weather-cloudy-day { background: linear-gradient(135deg, #475569 0%, #94a3b8 70%, #cbd5e1 100%); }
+        .weather-rain { background: linear-gradient(135deg, #1e293b 0%, #334155 60%, #0f172a 100%); }
+        .weather-snow { background: linear-gradient(135deg, #64748b 0%, #cbd5e1 65%, #f8fafc 100%); }
+        .weather-night { background: linear-gradient(135deg, #020617 0%, #0f172a 60%, #1e1b4b 100%); }
+    </style>
+</head>
+<body class="flex flex-col justify-between relative">
+
+    <!-- ===================================================================== -->
+    <!-- EKRAN 1: ADOPCJA / WYBÓR RASY I IMIENIA KOTKA                         -->
+    <!-- ===================================================================== -->
+    <div id="adoptionScreen" class="fixed inset-0 z-50 bg-slate-950 flex flex-col justify-between p-5 safe-top safe-bottom overflow-y-auto hidden">
+        <div class="max-w-md w-full mx-auto space-y-4 my-auto">
+            <div class="text-center space-y-1">
+                <span class="inline-block px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-extrabold uppercase tracking-wider">Nowy Przyjaciel</span>
+                <h1 class="text-3xl font-black text-white tracking-tight">Zaadoptuj Kotka</h1>
+                <p class="text-xs text-slate-400">Wybierz rasę swojego pupila i nadaj mu imię. Opiekuj się nim codziennie, aby urósł do 100%!</p>
+            </div>
+
+            <!-- Wybór rasy -->
+            <div class="space-y-2">
+                <label class="text-xs font-extrabold uppercase tracking-wider text-slate-400 ml-1">1. Wybierz rasę kotka:</label>
+                <div id="breedCardsContainer" class="grid grid-cols-1 gap-2">
+                    <!-- Generowane przez JS -->
+                </div>
+            </div>
+
+            <!-- Pole na imię -->
+            <div class="space-y-1.5">
+                <label for="catNameInput" class="text-xs font-extrabold uppercase tracking-wider text-slate-400 ml-1">2. Nadaj imię kotkowi:</label>
+                <input type="text" id="catNameInput" maxlength="16" placeholder="Np. Borys, Luna, Puszek, Mruczek..." 
+                    class="w-full bg-slate-900 border-2 border-slate-700 focus:border-sky-400 rounded-2xl px-4 py-3 text-white font-bold text-base placeholder-slate-500 focus:outline-none transition">
+            </div>
+
+            <!-- Przycisk Startu -->
+            <button onclick="startNewGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-400 to-pink-500 text-slate-950 font-black text-base shadow-xl active:scale-95 transition">
+                Rozpocznij Grę 🐾
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- EKRAN 2: GAME OVER (GDY KTÓRYKOLWIEK PASEK SPADNIE DO 0%)             -->
+    <!-- ===================================================================== -->
+    <div id="gameOverScreen" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center hidden">
+        <div class="max-w-sm w-full bg-slate-900 border border-slate-800 rounded-3xl p-7 space-y-5 shadow-2xl">
+            <div class="text-7xl animate-bounce">😢</div>
+            <div class="space-y-2">
+                <h2 class="text-2xl font-black text-rose-400">Kotek odszedł...</h2>
+                <p id="deathReasonText" class="text-sm text-slate-300 leading-relaxed">
+                    Nikt o niego nie dbał i jeden z jego pasków potrzeb spadł do 0%.
+                </p>
+            </div>
+            <div class="bg-slate-950 rounded-2xl p-4 border border-slate-800 text-xs text-slate-400 space-y-1.5">
+                <p>Przeżyte dni: <strong id="deathDaysSurvived" class="text-white">1 dzień</strong></p>
+                <p>Osiągnięta waga: <strong id="deathFinalWeight" class="text-amber-400">0.65 kg</strong></p>
+                <p>Postęp wzrostu: <strong id="deathFinalGrowth" class="text-sky-400">0%</strong></p>
+            </div>
+            <button onclick="resetToAdoption()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 to-emerald-400 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">
+                Zacznij Nową Grę 🐱
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- GÓRNY PASEK: 4 PASKI POTRZEB (LEWO) + MONETKI I USTAWIENIA (PRAWO)    -->
+    <!-- ===================================================================== -->
+    <header id="topBar" class="relative z-20 px-3 safe-top pb-1 flex items-center justify-between gap-2">
+        <!-- Lewy górny róg: 4 Paski Potrzeb (Jedzenie, Spacer, Higiena, Zabawa) -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-800 p-2 rounded-2xl shadow-lg">
+            <!-- 1. Jedzenie -->
+            <div class="flex items-center gap-1.5" title="Jedzenie (karm 2x dziennie)">
+                <span class="text-xs">🍖</span>
+                <div class="w-12 sm:w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="barFood" class="h-full bg-amber-400 transition-all duration-300" style="width: 85%"></div>
+                </div>
+            </div>
+            <!-- 2. Spacer -->
+            <div class="flex items-center gap-1.5" title="Spacer (min. 1x dziennie)">
+                <span class="text-xs">🌳</span>
+                <div class="w-12 sm:w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="barWalk" class="h-full bg-emerald-400 transition-all duration-300" style="width: 85%"></div>
+                </div>
+            </div>
+            <!-- 3. Czystość / Higiena -->
+            <div class="flex items-center gap-1.5" title="Czystość (myj po spacerze)">
+                <span class="text-xs">🛁</span>
+                <div class="w-12 sm:w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="barClean" class="h-full bg-sky-400 transition-all duration-300" style="width: 100%"></div>
+                </div>
+            </div>
+            <!-- 4. Zabawa -->
+            <div class="flex items-center gap-1.5" title="Zabawa i szczęście">
+                <span class="text-xs">🧶</span>
+                <div class="w-12 sm:w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="barPlay" class="h-full bg-pink-400 transition-all duration-300" style="width: 90%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prawy górny róg: Portfel Monetek + Przycisk Ustawień -->
+        <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-amber-400/30 px-3 py-2 rounded-2xl shadow-lg">
+                <span class="text-sm">🪙</span>
+                <span id="coinsDisplay" class="text-xs font-black text-amber-300">50</span>
+            </div>
+            <button onclick="openSettingsModal()" class="w-10 h-10 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-800 flex items-center justify-center text-base shadow-lg active:scale-95 transition" title="Ustawienia">
+                ⚙️
+            </button>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL USTAWIEŃ (GŁOŚNOŚĆ, BACKUP, NOWA GRA)                           -->
+    <!-- ===================================================================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-5">
+        <div class="max-w-sm w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-white flex items-center gap-2">⚙️ Ustawienia Gry</h3>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white font-bold">✕</button>
+            </div>
+
+            <!-- Dźwięk -->
+            <div class="flex items-center justify-between bg-slate-950/80 border border-slate-800 p-3.5 rounded-2xl">
+                <div>
+                    <div class="text-sm font-extrabold text-white">Dźwięki i Mruczenie</div>
+                    <div class="text-[11px] text-slate-400">Miauczenie, kąpiel i efekty</div>
+                </div>
+                <button id="settingsSoundToggle" onclick="toggleSound()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs transition">
+                    WŁĄCZONE 🔊
+                </button>
+            </div>
+
+            <!-- Kopia zapasowa zapisu -->
+            <div class="bg-slate-950/80 border border-slate-800 p-3.5 rounded-2xl space-y-2.5">
+                <div class="text-xs font-extrabold text-slate-300">Kopia zapasowa postępów</div>
+                <div class="flex gap-2">
+                    <button onclick="exportSaveCode()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-sky-300 transition">
+                        📋 Kopiuj kod zapisu
+                    </button>
+                    <button onclick="promptImportSaveCode()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-300 transition">
+                        📥 Wklej kod zapisu
+                    </button>
+                </div>
+                <div id="importSaveBox" class="hidden space-y-2 pt-1">
+                    <input type="text" id="importSaveInput" placeholder="Wklej skopiowany kod zapisu..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                    <button onclick="applyImportedSave()" class="w-full py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">Wczytaj Kotka</button>
+                </div>
+            </div>
+
+            <!-- Nowa Gra (Reset) -->
+            <div class="pt-2 border-t border-slate-800 space-y-2">
+                <div id="resetStep1">
+                    <button onclick="showResetStep2()" class="w-full py-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-400 font-extrabold text-xs hover:bg-rose-500/25 transition">
+                        🔄 Zacznij Nową Grę (Usuń obecnego kotka)
+                    </button>
+                </div>
+                <div id="resetStep2" class="hidden bg-rose-950/40 border border-rose-500/50 rounded-2xl p-3 text-center space-y-2.5">
+                    <p class="text-xs text-rose-200 font-bold">Na pewno usunąć obecnego kotka i zacząć od nowa?</p>
+                    <div class="flex gap-2">
+                        <button onclick="hideResetStep2()" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Anuluj</button>
+                        <button onclick="confirmManualReset()" class="flex-1 py-2 rounded-xl bg-rose-500 text-white text-xs font-black">Tak, usuń</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL MINI-GRY SUDOKU (ŁATWY POZIOM ZA +40 MONETEK)                    -->
+    <!-- ===================================================================== -->
+    <div id="sudokuModal" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="max-w-sm w-full bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-black text-white">🧩 Koci Sudoku (4×4)</h3>
+                    <p class="text-[11px] text-amber-300 font-bold">Uzupełnij cyfry 1–4 bez powtórzeń • Nagroda: +40 🪙</p>
+                </div>
+                <button onclick="closeSudokuModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white font-bold">✕</button>
+            </div>
+
+            <!-- Siatka 4x4 Sudoku -->
+            <div id="sudokuGrid" class="grid grid-cols-4 gap-1.5 bg-slate-950 p-2.5 rounded-2xl border border-slate-800 max-w-[260px] mx-auto">
+                <!-- Generowane przez JS -->
+            </div>
+
+            <!-- Klawiatura wyboru cyfr 1-4 -->
+            <div class="grid grid-cols-5 gap-2 max-w-[280px] mx-auto">
+                <button onclick="inputSudokuNumber(1)" class="py-3 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 font-black text-base text-white active:scale-95 transition">1</button>
+                <button onclick="inputSudokuNumber(2)" class="py-3 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 font-black text-base text-white active:scale-95 transition">2</button>
+                <button onclick="inputSudokuNumber(3)" class="py-3 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 font-black text-base text-white active:scale-95 transition">3</button>
+                <button onclick="inputSudokuNumber(4)" class="py-3 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 font-black text-base text-white active:scale-95 transition">4</button>
+                <button onclick="inputSudokuNumber(0)" class="py-3 rounded-xl bg-rose-500/20 text-rose-300 font-black text-xs active:scale-95 transition">Wyczyść</button>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="generateNewSudoku()" class="flex-1 py-3 rounded-2xl bg-slate-800 text-slate-300 font-bold text-xs active:scale-95 transition">
+                    Nowa Plansza
+                </button>
+                <button onclick="checkSudokuSolution()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs shadow-lg active:scale-95 transition">
+                    Sprawdź (+40 🪙)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Powiadomienie Dymek (Toast) -->
+    <div id="toastBanner" class="fixed top-28 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div class="bg-slate-900/95 border border-sky-400/50 text-white px-4 py-2 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2 whitespace-nowrap">
+            <span id="toastIcon">🐾</span>
+            <span id="toastText">Miau!</span>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- CENTRALNA SCENA 3D (THREE.JS)                                         -->
+    <!-- ===================================================================== -->
+    <div id="canvasWrapper" class="fixed inset-0 z-0"></div>
+
+    <!-- Warstwa cząsteczek (serduszka, pianka, gwiazdki) -->
+    <div id="particlesLayer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden"></div>
+
+    <!-- ===================================================================== -->
+    <!-- GŁÓWNY OBSZAR 5 ZAKŁADEK (NAD DOLNYM PASKIEM NAWIGACJI)               -->
+    <!-- ===================================================================== -->
+    <main class="relative z-20 flex-1 flex flex-col justify-end pointer-events-none px-4 pb-3 overflow-hidden">
+
+        <!-- BANER AKTYWNEGO SPACERU (1,5 GODZINY) -->
+        <div id="walkingBanner" class="hidden pointer-events-auto mb-auto mt-1 bg-slate-900/90 backdrop-blur-md border border-emerald-400/40 rounded-2xl p-3 shadow-xl text-center space-y-0.5">
+            <div class="flex items-center justify-center gap-2 text-emerald-400 font-extrabold text-xs">
+                <span class="animate-bounce">🌳</span>
+                <span>Kotek spaceruje po Krakowie!</span>
+            </div>
+            <p class="text-xs text-slate-300">Powrót za: <strong id="walkTimerDisplay" class="font-mono text-sm text-white">01:30:00</strong></p>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ZAKŁADKA 1 (1. OD LEWEJ): SPACER PO KRAKOWIE (1,5 GODZ.)        -->
+        <!-- =============================================================== -->
+        <section id="view-walk" class="hidden pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3">
+            <!-- Karta pogody w Krakowie Live -->
+            <div id="krakowWeatherCard" class="rounded-2xl p-3.5 text-white shadow-inner weather-clear-day flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span id="weatherEmoji" class="text-3xl drop-shadow">☀️</span>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-black uppercase tracking-wider bg-black/25 px-2 py-0.5 rounded-md">📍 Kraków Live</span>
+                            <span id="weatherTemp" class="text-sm font-black">--°C</span>
+                        </div>
+                        <p id="weatherDesc" class="text-xs font-bold mt-0.5 drop-shadow">Pobieranie pogody z Krakowa...</p>
+                    </div>
+                </div>
+                <span id="dailyWalkBadge" class="px-2.5 py-1 rounded-xl bg-black/30 text-white text-[11px] font-extrabold">
+                    Dziś: 0/1
+                </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+                <div class="text-xs text-slate-300 leading-snug">
+                    Spacer trwa <strong>1,5 godziny</strong>. Uzupełnia pasek spaceru do 100%, ale kotek może wrócić ubłocony!
+                </div>
+                <button id="startWalkBtn" onclick="startWalk()" class="shrink-0 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs shadow-lg active:scale-95 transition">
+                    Idź (1,5h) 🦮
+                </button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAKŁADKA 2 (2. OD LEWEJ): KUCHNIA (JEDZENIE ZA MONETKI)         -->
+        <!-- =============================================================== -->
+        <section id="view-kitchen" class="hidden pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="font-black text-base text-white">Kuchnia i Miseczki</h2>
+                    <p class="text-[11px] text-slate-400">Karm min. 2x dziennie, aby kotek rósł! Zarabiaj monetki w Zabawie.</p>
+                </div>
+                <span id="dailyMealsBadge" class="px-2.5 py-1 rounded-xl bg-amber-400/15 text-amber-300 text-xs font-extrabold">
+                    Posiłki: 0/2
+                </span>
+            </div>
+
+            <!-- Siatka tanich produktów za monetki -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-44 overflow-y-auto no-scrollbar">
+                <button onclick="buyFood('water')" class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-sky-400/30 text-left active:scale-95 transition">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">💧</span>
+                        <div>
+                            <div class="text-xs font-extrabold text-sky-300">Woda</div>
+                            <div class="text-[10px] text-slate-400">+15% Jedz.</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-[10px] font-black text-emerald-400">GRATIS</span>
+                </button>
+
+                <button onclick="buyFood('dry')" class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-left active:scale-95 transition">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🥣</span>
+                        <div>
+                            <div class="text-xs font-extrabold text-white">Chrupki</div>
+                            <div class="text-[10px] text-slate-400">+35% Jedz.</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-[10px] font-black text-amber-300">8 🪙</span>
+                </button>
+
+                <button onclick="buyFood('milk')" class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-left active:scale-95 transition">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🥛</span>
+                        <div>
+                            <div class="text-xs font-extrabold text-white">Mleczko</div>
+                            <div class="text-[10px] text-slate-400">+25% Jedz.</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-[10px] font-black text-amber-300">6 🪙</span>
+                </button>
+
+                <button onclick="buyFood('salmon')" class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-left active:scale-95 transition">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🐟</span>
+                        <div>
+                            <div class="text-xs font-extrabold text-white">Łosoś</div>
+                            <div class="text-[10px] text-slate-400">+55% Jedz.</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-[10px] font-black text-amber-300">14 🪙</span>
+                </button>
+
+                <button onclick="buyFood('tuna')" class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-400/30 text-left active:scale-95 transition col-span-2 sm:col-span-1">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🥫</span>
+                        <div>
+                            <div class="text-xs font-extrabold text-amber-200">Tuńczyk VIP</div>
+                            <div class="text-[10px] text-slate-400">+75% Jedz.</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-[10px] font-black text-amber-300">20 🪙</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAKŁADKA 3 (ŚRODKOWA): KOTEK 360° (WIEK, WAGA, WZROST DO 100%)   -->
+        <!-- =============================================================== -->
+        <section id="view-home" class="pointer-events-auto bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 id="homeCatName" class="text-xl font-black text-white tracking-tight">Borys</h1>
+                        <span id="homeStageBadge" class="px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-300 text-[11px] font-extrabold">
+                            Kociak
+                        </span>
+                    </div>
+                    <p id="homeBreedName" class="text-xs text-slate-400 font-semibold">Kot Brytyjski Krótkowłosy</p>
+                </div>
+
+                <div class="text-right">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">
+                        🔄 Obracaj 360°
+                    </span>
+                </div>
+            </div>
+
+            <!-- Wiek w dniach, Waga i Nastrój -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-2.5 text-center">
+                    <div class="text-[10px] uppercase font-extrabold text-slate-400">Wiek</div>
+                    <div id="homeAge" class="text-sm font-black text-white mt-0.5">1 dzień</div>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-2.5 text-center">
+                    <div class="text-[10px] uppercase font-extrabold text-slate-400">Waga</div>
+                    <div id="homeWeight" class="text-sm font-black text-amber-400 mt-0.5">0.65 kg</div>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-2.5 text-center">
+                    <div class="text-[10px] uppercase font-extrabold text-slate-400">Stan</div>
+                    <div id="homeMood" class="text-sm font-black text-emerald-400 mt-0.5">Super 😊</div>
+                </div>
+            </div>
+
+            <!-- Pasek wzrostu z dnia na dzień aż do 100% -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-[11px] font-bold">
+                    <span id="homeNeedHint" class="text-sky-300">✨ Kotek jest zadbany i szczęśliwy!</span>
+                    <span id="homeGrowthText" class="text-slate-300">Wzrost: 10%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                    <div id="homeGrowthBar" class="h-full bg-gradient-to-r from-sky-400 via-pink-400 to-amber-400 transition-all duration-500" style="width: 10%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAKŁADKA 4 (4. OD LEWEJ): MYCIE I HIGIENA                      -->
+        <!-- =============================================================== -->
+        <section id="view-groom" class="hidden pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="font-black text-base text-white">Łazienka i Higiena</h2>
+                    <p id="groomStatusText" class="text-[11px] text-slate-400">Futerko jest czyste i pachnące!</p>
+                </div>
+                <span id="cleanPercentBadge" class="px-2.5 py-1 rounded-xl bg-sky-400/15 text-sky-300 text-xs font-extrabold">
+                    Czystość: 100%
+                </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="washCat()" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-sky-400/30 active:scale-95 transition">
+                    <span class="text-2xl mb-1">🫧</span>
+                    <span class="text-xs font-extrabold text-white">Kąpiel</span>
+                    <span class="text-[10px] text-sky-300">+65% Czystość</span>
+                </button>
+
+                <button onclick="dryCat()" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 active:scale-95 transition">
+                    <span class="text-2xl mb-1">💨</span>
+                    <span class="text-xs font-extrabold text-white">Suszenie</span>
+                    <span class="text-[10px] text-amber-300">+20% Czystość</span>
+                </button>
+
+                <button onclick="brushCat()" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-pink-400/30 active:scale-95 transition">
+                    <span class="text-2xl mb-1">🪮</span>
+                    <span class="text-xs font-extrabold text-white">Czesanie</span>
+                    <span class="text-[10px] text-pink-300">+30% Czystość</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAKŁADKA 5 (5. OD LEWEJ): ZABAWA + ZAROBEK MONETEK + SUDOKU     -->
+        <!-- =============================================================== -->
+        <section id="view-play" class="hidden pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="font-black text-base text-white">Zabawa i Zarabianie 🪙</h2>
+                    <p class="text-[11px] text-slate-400">Rób sztuczki lub rozwiąż Sudoku, aby zdobyć monetki na karmę!</p>
+                </div>
+                <button onclick="openSudokuModal()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg active:scale-95 transition">
+                    🧩 Sudoku (+40 🪙)
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="performTrick('sit')" class="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 active:scale-95 transition">
+                    <span class="text-xl mb-0.5">🐈</span>
+                    <span class="text-xs font-extrabold text-white">Siad!</span>
+                    <span class="text-[10px] text-amber-300 font-bold">+4 🪙 • +15% 🧶</span>
+                </button>
+
+                <button onclick="performTrick('paw')" class="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 active:scale-95 transition">
+                    <span class="text-xl mb-0.5">🐾</span>
+                    <span class="text-xs font-extrabold text-white">Łapka!</span>
+                    <span class="text-[10px] text-amber-300 font-bold">+5 🪙 • +18% 🧶</span>
+                </button>
+
+                <button onclick="performTrick('flip')" class="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-pink-400/30 active:scale-95 transition">
+                    <span class="text-xl mb-0.5">🤸</span>
+                    <span class="text-xs font-extrabold text-pink-300">Salto!</span>
+                    <span class="text-[10px] text-amber-300 font-bold">+7 🪙 • +22% 🧶</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- DOLNA NAWIGACJA (OD LEWEJ: SPACER | KUCHNIA | KOTEK 360 | HIGIENA | ZABAWA) -->
+    <!-- ===================================================================== -->
+    <nav id="bottomNav" class="relative z-30 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800/90 px-2 pt-2 safe-bottom">
+        <div class="max-w-lg mx-auto grid grid-cols-5 items-end gap-1">
+            
+            <!-- 1. Spacer -->
+            <button onclick="switchTab('walk')" id="nav-walk" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-white transition">
+                <span class="text-xl mb-0.5">🌳</span>
+                <span class="text-[10px] font-extrabold">Spacer</span>
+            </button>
+
+            <!-- 2. Kuchnia -->
+            <button onclick="switchTab('kitchen')" id="nav-kitchen" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-white transition">
+                <span class="text-xl mb-0.5">🍲</span>
+                <span class="text-[10px] font-extrabold">Kuchnia</span>
+            </button>
+
+            <!-- 3. ŚRODKOWA: Kotek 360° -->
+            <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center -mt-5 pb-1 transition">
+                <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-sky-400 to-pink-500 flex items-center justify-center text-2xl shadow-xl border-4 border-slate-950 center-btn-glow transform transition active:scale-90">
+                    🐱
+                </div>
+                <span class="text-[10px] font-black text-sky-400 mt-1">Kotek 360°</span>
+            </button>
+
+            <!-- 4. Higiena -->
+            <button onclick="switchTab('groom')" id="nav-groom" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-white transition relative">
+                <span id="dirtyDotBadge" class="hidden absolute top-1 right-4 w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
+                <span class="text-xl mb-0.5">🛁</span>
+                <span class="text-[10px] font-extrabold">Higiena</span>
+            </button>
+
+            <!-- 5. Zabawa -->
+            <button onclick="switchTab('play')" id="nav-play" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-white transition">
+                <span class="text-xl mb-0.5">🧶</span>
+                <span class="text-[10px] font-extrabold">Zabawa</span>
+            </button>
+
+        </div>
+    </nav>
+
+    <script>
+        // =====================================================================
+        // 0. GENERATOR IKONY PWA NA TELEFON (512x512 KOT BRYTYJSKI + MANIFEST)
+        // =====================================================================
+        function generatePWAAssets() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+
+                // Tło gradientowe (pastelowy błękit i lawenda)
+                const bgGrad = ctx.createLinearGradient(0, 0, 512, 512);
+                bgGrad.addColorStop(0, '#38bdf8');
+                bgGrad.addColorStop(0.55, '#818cf8');
+                bgGrad.addColorStop(1, '#e879f9');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, 512, 512);
+
+                // Jasna poświata za kotkiem
+                const glow = ctx.createRadialGradient(256, 265, 25, 256, 265, 225);
+                glow.addColorStop(0, 'rgba(255,255,255,0.65)');
+                glow.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(256, 265, 225, 0, Math.PI * 2);
+                ctx.fill();
+
+                const furMain = '#64748b';
+                const furDark = '#475569';
+                const furLight = '#94a3b8';
+
+                // Uszy Kota Brytyjskiego
+                ctx.fillStyle = furDark;
+                ctx.beginPath();
+                ctx.moveTo(118, 220); ctx.quadraticCurveTo(105, 95, 132, 88); ctx.quadraticCurveTo(165, 85, 212, 158);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(394, 220); ctx.quadraticCurveTo(407, 95, 380, 88); ctx.quadraticCurveTo(347, 85, 300, 158);
+                ctx.fill();
+
+                ctx.fillStyle = '#f9a8d4';
+                ctx.beginPath();
+                ctx.moveTo(132, 200); ctx.quadraticCurveTo(124, 118, 140, 114); ctx.quadraticCurveTo(162, 114, 194, 164);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(380, 200); ctx.quadraticCurveTo(388, 118, 372, 114); ctx.quadraticCurveTo(350, 114, 318, 164);
+                ctx.fill();
+
+                // Pyzata głowa Kota Brytyjskiego
+                const headGrad = ctx.createRadialGradient(256, 235, 30, 256, 275, 175);
+                headGrad.addColorStop(0, furLight);
+                headGrad.addColorStop(0.65, furMain);
+                headGrad.addColorStop(1, furDark);
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.moveTo(256, 145);
+                ctx.bezierCurveTo(355, 145, 412, 205, 412, 285);
+                ctx.bezierCurveTo(412, 368, 345, 405, 256, 405);
+                ctx.bezierCurveTo(167, 405, 100, 368, 100, 285);
+                ctx.bezierCurveTo(100, 205, 157, 145, 256, 145);
+                ctx.fill();
+
+                // Bursztynowe oczy
+                const drawEye = (cx, cy) => {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath(); ctx.arc(cx, cy, 40, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath(); ctx.arc(cx, cy, 35, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#09090b';
+                    ctx.beginPath(); ctx.ellipse(cx, cy, 16, 22, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(cx - 11, cy - 12, 9, 0, Math.PI * 2); ctx.fill();
+                };
+                drawEye(192, 268);
+                drawEye(320, 268);
+
+                // Pyszczek i nosek
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(233, 336, 28, 0, Math.PI * 2);
+                ctx.arc(279, 336, 28, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.moveTo(242, 314); ctx.quadraticCurveTo(256, 308, 270, 314);
+                ctx.quadraticCurveTo(263, 329, 256, 329); ctx.quadraticCurveTo(249, 329, 242, 314);
+                ctx.fill();
+
+                // Uśmiech
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 5.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(256, 329); ctx.lineTo(256, 340);
+                ctx.quadraticCurveTo(240, 356, 224, 344);
+                ctx.moveTo(256, 340); ctx.quadraticCurveTo(272, 356, 288, 344);
+                ctx.stroke();
+
+                // Złota łapka w rogu
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath(); ctx.arc(425, 425, 44, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath(); ctx.ellipse(425, 433, 15, 12, 0, 0, Math.PI * 2); ctx.fill();
+                [[-16, -5], [-6, -14], [6, -14], [16, -5]].forEach(([dx, dy]) => {
+                    ctx.beginPath(); ctx.arc(425 + dx, 425 + dy, 6, 0, Math.PI * 2); ctx.fill();
+                });
+
+                const iconDataUrl = canvas.toDataURL('image/png');
+                document.getElementById('appleTouchIconLink').href = iconDataUrl;
+                document.getElementById('faviconLink').href = iconDataUrl;
+
+                const manifestObj = {
+                    name: 'Mój Kotek 3D',
+                    short_name: 'Mój Kotek 3D',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    background_color: '#0f172a',
+                    theme_color: '#0f172a',
+                    icons: [{ src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
+                };
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                document.getElementById('manifestLink').href = URL.createObjectURL(blob);
+            } catch (e) {
+                console.warn('PWA Icon warning:', e);
+            }
+        }
+        generatePWAAssets();
+
+        // =====================================================================
+        // 1. KONFIGURACJA RAS KOTKÓW (W TYM KOT BRYTYJSKI)
+        // =====================================================================
+        const CAT_BREEDS = [
+            {
+                id: 'british',
+                name: 'Kot Brytyjski Krótkowłosy',
+                badge: 'Polecany • Pluszowy',
+                desc: 'Niebiesko-szare gęste futerko, pyzate policzki i bursztynowe oczy.',
+                bodyColor: 0x64748b,
+                secondaryColor: 0x94a3b8,
+                eyeColor: 0xf59e0b,
+                noseColor: 0x334155,
+                chubby: 1.18,
+                adultWeight: 6.50
+            },
+            {
+                id: 'ginger',
+                name: 'Rudy Pręgowany (Garfield)',
+                badge: 'Klasyczny',
+                desc: 'Ciepłe, pomarańczowo-złote futro i wesołe usposobienie.',
+                bodyColor: 0xea580c,
+                secondaryColor: 0xfdba74,
+                eyeColor: 0x22c55e,
+                noseColor: 0xf472b6,
+                chubby: 1.08,
+                adultWeight: 5.80
+            },
+            {
+                id: 'siamese',
+                name: 'Kot Syjamski',
+                badge: 'Elegancki',
+                desc: 'Kremowe ciało z czekoladowymi znaczeniami i błękitnymi oczami.',
+                bodyColor: 0xfef3c7,
+                secondaryColor: 0x451a03,
+                eyeColor: 0x38bdf8,
+                noseColor: 0x451a03,
+                chubby: 0.94,
+                adultWeight: 4.60
+            },
+            {
+                id: 'bombay',
+                name: 'Czarny Kot Bombajski',
+                badge: 'Mini Pantera',
+                desc: 'Lśniące, kruczoczarne futro i hipnotyzujące złote oczy.',
+                bodyColor: 0x18181b,
+                secondaryColor: 0x27272a,
+                eyeColor: 0xeab308,
+                noseColor: 0x09090b,
+                chubby: 1.02,
+                adultWeight: 5.20
+            },
+            {
+                id: 'calico',
+                name: 'Kot Trikolor (Kaliko)',
+                badge: 'Szczęśliwy',
+                desc: 'Białe futerko w urocze rude oraz grafitowe łatki.',
+                bodyColor: 0xf8fafc,
+                secondaryColor: 0xf97316,
+                patchColor: 0x1e293b,
+                eyeColor: 0x10b981,
+                noseColor: 0xf472b6,
+                chubby: 1.04,
+                adultWeight: 5.00
+            }
+        ];
+
+        // =====================================================================
+        // 2. STAN GRY, CZAS RZECZYWISTY I TRWAŁY ZAPIS (LOCALSTORAGE)
+        // =====================================================================
+        const STORAGE_KEY = 'virtual_cat_3d_game_v2';
+        const WALK_DURATION_MS = 90 * 60 * 1000; // 1,5 godziny (90 minut)
+
+        let selectedBreedId = 'british';
+        let gameState = null;
+        let currentTab = 'home';
+        let soundEnabled = true;
+        let lastTrickTime = 0;
+
+        let krakowWeather = {
+            temp: 11,
+            code: 1,
+            isDay: 1,
+            desc: 'Pogodnie w Krakowie',
+            emoji: '☀️',
+            isWet: false
+        };
+
+        function saveGame() {
+            if (!gameState) return;
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
+            } catch (e) {
+                console.warn('Błąd zapisu:', e);
+            }
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.name && parsed.breedId) {
+                    gameState = parsed;
+                    return true;
+                }
+                return false;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // =====================================================================
+        // 3. EKRAN ADOPCJI I NOWA GRA
+        // =====================================================================
+        function renderBreedSelection() {
+            const container = document.getElementById('breedCardsContainer');
+            container.innerHTML = CAT_BREEDS.map(b => {
+                const isSelected = b.id === selectedBreedId;
+                const hexColor = '#' + b.bodyColor.toString(16).padStart(6, '0');
+                return `
+                    <div onclick="selectBreed('${b.id}')" class="cursor-pointer p-3 rounded-2xl border-2 transition flex items-center gap-3 ${isSelected ? 'bg-slate-900 border-sky-400 shadow-lg shadow-sky-500/10' : 'bg-slate-900/50 border-slate-800 hover:border-slate-700'}">
+                        <div class="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center text-xl shadow-inner border border-white/10" style="background-color: ${hexColor}">
+                            🐱
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-extrabold text-sm text-white truncate">${b.name}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${b.id === 'british' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-800 text-slate-300'}">${b.badge}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 line-clamp-1 mt-0.5">${b.desc}</p>
+                        </div>
+                        <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-sky-400 bg-sky-400' : 'border-slate-600'}">
+                            ${isSelected ? '<span class="w-2 h-2 rounded-full bg-slate-950"></span>' : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectBreed(breedId) {
+            selectedBreedId = breedId;
+            renderBreedSelection();
+            buildCat3DModel(breedId);
+            playSound('meow');
+        }
+
+        function startNewGame() {
+            const nameInput = document.getElementById('catNameInput').value.trim();
+            const catName = nameInput || 'Borys';
+            const now = Date.now();
+            const todayStr = new Date(now).toDateString();
+
+            gameState = {
+                name: catName,
+                breedId: selectedBreedId,
+                createdAt: now,
+                lastTickAt: now,
+                coins: 50,         // 50 monetek na start
+                food: 85,          // Pasek Jedzenia (0-100)
+                walk: 85,          // Pasek Spaceru (0-100)
+                clean: 100,        // Pasek Higieny (0-100)
+                play: 90,          // Pasek Zabawy (0-100)
+                growthPercent: 5,  // Wzrost (0 - 100%)
+                mealsToday: 0,
+                walksToday: 0,
+                lastDayStr: todayStr,
+                walkEndTime: 0,
+                isDead: false,
+                deathReason: ''
+            };
+
+            saveGame();
+            document.getElementById('adoptionScreen').classList.add('hidden');
+            buildCat3DModel(gameState.breedId);
+            switchTab('home');
+            updateAllUI();
+            playSound('meow');
+            showToast(`Witaj w domu, ${catName}! Masz 50 🪙 na start.`, '🐾');
+        }
+
+        function resetToAdoption() {
+            localStorage.removeItem(STORAGE_KEY);
+            gameState = null;
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('adoptionScreen').classList.remove('hidden');
+            renderBreedSelection();
+            buildCat3DModel(selectedBreedId);
+        }
+
+        // =====================================================================
+        // 4. USTAWIENIA (DŹWIĘK, EKSPORT/IMPORT ZAPISU, RESET)
+        // =====================================================================
+        function openSettingsModal() {
+            hideResetStep2();
+            document.getElementById('importSaveBox').classList.add('hidden');
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function showResetStep2() {
+            document.getElementById('resetStep1').classList.add('hidden');
+            document.getElementById('resetStep2').classList.remove('hidden');
+        }
+
+        function hideResetStep2() {
+            document.getElementById('resetStep2').classList.add('hidden');
+            document.getElementById('resetStep1').classList.remove('hidden');
+        }
+
+        function confirmManualReset() {
+            resetToAdoption();
+            showToast('Rozpoczęto nową grę!', '🐱');
+        }
+
+        function exportSaveCode() {
+            if (!gameState) return;
+            try {
+                const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(gameState))));
+                const tempInput = document.createElement('textarea');
+                tempInput.value = encoded;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                showToast('Skopiowano kod zapisu do schowka!', '📋');
+            } catch (e) {
+                showToast('Nie udało się skopiować kodu.', '⚠️');
+            }
+        }
+
+        function promptImportSaveCode() {
+            document.getElementById('importSaveBox').classList.remove('hidden');
+        }
+
+        function applyImportedSave() {
+            const raw = document.getElementById('importSaveInput').value.trim();
+            if (!raw) return;
+            try {
+                const decoded = JSON.parse(decodeURIComponent(escape(atob(raw))));
+                if (decoded && decoded.name && decoded.breedId) {
+                    gameState = decoded;
+                    saveGame();
+                    closeSettingsModal();
+                    buildCat3DModel(gameState.breedId);
+                    updateAllUI();
+                    showToast(`Wczytano kotka: ${gameState.name}!`, '🐾');
+                } else {
+                    showToast('Nieprawidłowy kod zapisu!', '⚠️');
+                }
+            } catch (e) {
+                showToast('Błędny kod zapisu!', '⚠️');
+            }
+        }
+
+        // =====================================================================
+        // 5. SYNTETYZATOR DŹWIĘKÓW (WEB AUDIO API)
+        // =====================================================================
+        let audioCtx = null;
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('settingsSoundToggle');
+            btn.textContent = soundEnabled ? 'WŁĄCZONE 🔊' : 'WYŁĄCZONE 🔇';
+            btn.className = soundEnabled
+                ? 'px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs transition'
+                : 'px-4 py-2 rounded-xl bg-slate-800 text-slate-400 font-black text-xs transition';
+            if (soundEnabled) playSound('meow');
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'meow') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+                    osc.frequency.exponentialRampToValueAtTime(340, now + 0.42);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                } else if (type === 'purr') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(34, now);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.18, now + 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                    osc.start(now);
+                    osc.stop(now + 0.68);
+                } else if (type === 'eat') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(310, now);
+                    osc.frequency.exponentialRampToValueAtTime(540, now + 0.15);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'bubbles') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(480, now);
+                    osc.frequency.exponentialRampToValueAtTime(920, now + 0.22);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'coin') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.setValueAtTime(1180, now + 0.08);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                }
+            } catch (e) {}
+        }
+
+        // =====================================================================
+        // 6. CZAS RZECZYWISTY, 4 PASKI POTRZEB, WZROST I ŚMIERĆ PRZY 0%
+        // =====================================================================
+        function processRealTimeElapsed() {
+            if (!gameState || gameState.isDead) return;
+            const now = Date.now();
+
+            // Reset liczników dziennych o północy
+            const todayStr = new Date(now).toDateString();
+            if (gameState.lastDayStr !== todayStr) {
+                gameState.mealsToday = 0;
+                gameState.walksToday = 0;
+                gameState.lastDayStr = todayStr;
+            }
+
+            const elapsedHours = (now - gameState.lastTickAt) / (1000 * 60 * 60);
+            if (elapsedHours > 0) {
+                // Tempo spadku pasków:
+                // Jedzenie: 100% w 24 godz. (~4.17% na godzinę)
+                gameState.food = Math.max(0, gameState.food - elapsedHours * (100 / 24));
+                // Spacer: ~100% w 25 godz. (wymaga spaceru min. 1 raz dziennie; podczas spaceru nie spada)
+                if (!isCurrentlyWalking()) {
+                    gameState.walk = Math.max(0, gameState.walk - elapsedHours * 4.0);
+                }
+                // Czystość: ~100% w 50 godz. (opcjonalnie + spada po spacerze)
+                gameState.clean = Math.max(0, gameState.clean - elapsedHours * 2.0);
+                // Zabawa: ~100% w 45 godz. (opcjonalnie)
+                gameState.play = Math.max(0, gameState.play - elapsedHours * 2.2);
+
+                gameState.lastTickAt = now;
+            }
+
+            // Zakończenie 1,5-godzinnego spaceru
+            if (gameState.walkEndTime > 0 && now >= gameState.walkEndTime) {
+                gameState.walkEndTime = 0;
+                gameState.walk = 100;
+                gameState.play = Math.min(100, gameState.play + 20);
+                // Wzrost z dnia na dzień: spacer daje +0.30% dziennie (razem z 2 posiłkami = 1% na dzień -> 100 dni do 100%)
+                if (gameState.walksToday === 1) {
+                    gameState.growthPercent = Math.min(100, +(gameState.growthPercent + 0.30).toFixed(2));
+                }
+
+                // Zabrudzenie po spacerze (mocniejsze gdy w Krakowie pada)
+                if (krakowWeather.isWet || Math.random() < 0.55) {
+                    gameState.clean = Math.max(12, gameState.clean - 45);
+                    showToast('Kotek wrócił ze spaceru po Krakowie ubłocony! Umyj go 🛁', '🐾');
+                } else {
+                    gameState.clean = Math.max(25, gameState.clean - 20);
+                    showToast('Kotek wrócił szczęśliwy ze spaceru po Krakowie!', '🌳');
+                }
+                playSound('meow');
+            }
+
+            // Sprawdzenie warunku końca gry: jeśli KTÓRYKOLWIEK z 4 pasków spadnie do 0%
+            if (gameState.food <= 0 || gameState.walk <= 0 || gameState.clean <= 0 || gameState.play <= 0) {
+                gameState.isDead = true;
+                if (gameState.food <= 0) gameState.deathReason = 'Pasek Jedzenia spadł do 0% — kotek nie był karmiony.';
+                else if (gameState.walk <= 0) gameState.deathReason = 'Pasek Spaceru spadł do 0% — kotek zbyt długo nie wychodził na pole.';
+                else if (gameState.clean <= 0) gameState.deathReason = 'Pasek Czystości spadł do 0% — kotek był zbyt długo brudny.';
+                else gameState.deathReason = 'Pasek Zabawy spadł do 0% — kotek poczuł się zupełnie zapomniany.';
+
+                saveGame();
+                showDeathScreen();
+                return;
+            }
+
+            saveGame();
+            updateAllUI();
+        }
+
+        function showDeathScreen() {
+            const stats = getGrowthStats();
+            document.getElementById('deathReasonText').textContent = gameState.deathReason;
+            document.getElementById('deathDaysSurvived').textContent = `${stats.ageDays} ${stats.ageDays === 1 ? 'dzień' : 'dni'}`;
+            document.getElementById('deathFinalWeight').textContent = `${stats.weight.toFixed(2)} kg`;
+            document.getElementById('deathFinalGrowth').textContent = `${stats.progressPercent}%`;
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        function getGrowthStats() {
+            const now = Date.now();
+            const ageDays = Math.max(1, Math.floor((now - gameState.createdAt) / (1000 * 60 * 60 * 24)) + 1);
+            const progressPercent = Math.min(100, Math.round(gameState.growthPercent));
+            const ratio = progressPercent / 100;
+
+            const breed = CAT_BREEDS.find(b => b.id === gameState.breedId) || CAT_BREEDS[0];
+            const weight = 0.65 + ratio * (breed.adultWeight - 0.65);
+            const modelScale = 0.62 + ratio * 0.63;
+
+            let stageName = 'Malutki Kociak';
+            if (progressPercent >= 100) stageName = 'Dorosły 100% 👑';
+            else if (progressPercent >= 70) stageName = 'Duży Kot';
+            else if (progressPercent >= 35) stageName = 'Młody Kotek';
+
+            return { ageDays, progressPercent, weight, modelScale, stageName };
+        }
+
+        function isCurrentlyWalking() {
+            return gameState && gameState.walkEndTime > Date.now();
+        }
+
+        function guardWalkingBlock() {
+            if (isCurrentlyWalking()) {
+                showToast('Kotek jest teraz na spacerze po Krakowie! Poczekaj aż wróci.', '🌳');
+                return true;
+            }
+            return false;
+        }
+
+        // Pogoda na żywo z Krakowa (Open-Meteo)
+        async function fetchKrakowWeather() {
+            try {
+                const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=50.0647&longitude=19.9450&current=temperature_2m,weather_code,is_day&timezone=Europe%2FWarsaw');
+                const data = await res.json();
+                if (data && data.current) {
+                    const temp = Math.round(data.current.temperature_2m);
+                    const code = data.current.weather_code;
+                    const isDay = data.current.is_day;
+
+                    let desc = 'Pogodnie w Krakowie';
+                    let emoji = isDay ? '☀️' : '🌙';
+                    let isWet = false;
+                    let cardClass = isDay ? 'weather-clear-day' : 'weather-night';
+
+                    if ([1, 2, 3].includes(code)) {
+                        desc = 'Lekkie zachmurzenie';
+                        emoji = isDay ? '⛅' : '☁️';
+                        cardClass = isDay ? 'weather-cloudy-day' : 'weather-night';
+                    } else if ([45, 48].includes(code)) {
+                        desc = 'Mglisto nad Wisłą';
+                        emoji = '🌫️';
+                        cardClass = 'weather-cloudy-day';
+                    } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
+                        desc = 'Deszczowo – będzie błoto!';
+                        emoji = '🌧️';
+                        isWet = true;
+                        cardClass = 'weather-rain';
+                    } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+                        desc = 'Śnieg w Krakowie!';
+                        emoji = '❄️';
+                        isWet = true;
+                        cardClass = 'weather-snow';
+                    }
+
+                    krakowWeather = { temp, code, isDay, desc, emoji, isWet };
+
+                    const card = document.getElementById('krakowWeatherCard');
+                    card.className = `rounded-2xl p-3.5 text-white shadow-inner flex items-center justify-between ${cardClass}`;
+                    document.getElementById('weatherEmoji').textContent = emoji;
+                    document.getElementById('weatherTemp').textContent = `${temp}°C`;
+                    document.getElementById('weatherDesc').textContent = desc;
+
+                    updateSceneEnvironment();
+                }
+            } catch (e) {
+                document.getElementById('weatherDesc').textContent = 'Kraków • Pogoda lokalna';
+            }
+        }
+
+        // =====================================================================
+        // 7. AKCJE W ZAKŁADKACH (SPACER, KUCHNIA, HIGIENA, ZABAWA + SUDOKU)
+        // =====================================================================
+        function startWalk() {
+            if (guardWalkingBlock()) return;
+            if (gameState.food < 15) {
+                showToast('Kotek jest zbyt głodny na spacer! Nakarm go w Kuchni.', '🍖');
+                return;
+            }
+
+            gameState.walkEndTime = Date.now() + WALK_DURATION_MS;
+            gameState.walksToday += 1;
+            playSound('meow');
+            saveGame();
+            updateAllUI();
+            showToast('Kotek wyruszył na 1,5-godzinny spacer po Krakowie!', '🦮');
+        }
+
+        function buyFood(type) {
+            if (guardWalkingBlock()) return;
+
+            if (gameState.food >= 92) {
+                showToast('Kotek jest już najedzony do syta!', '😻');
+                return;
+            }
+
+            const menu = {
+                water:  { name: 'Świeża Woda', cost: 0,  food: 15, icon: '💧', isMeal: false },
+                milk:   { name: 'Mleczko',     cost: 6,  food: 25, icon: '🥛', isMeal: true },
+                dry:    { name: 'Chrupki',     cost: 8,  food: 35, icon: '🥣', isMeal: true },
+                salmon: { name: 'Łosoś',       cost: 14, food: 55, icon: '🐟', isMeal: true },
+                tuna:   { name: 'Tuńczyk VIP', cost: 20, food: 75, icon: '🥫', isMeal: true }
+            };
+
+            const item = menu[type];
+            if (!item) return;
+
+            if (gameState.coins < item.cost) {
+                showToast('Za mało monetek 🪙! Zdobądź je w zakładce Zabawa.', '🪙');
+                return;
+            }
+
+            gameState.coins -= item.cost;
+            gameState.food = Math.min(100, gameState.food + item.food);
+
+            // Wzrost z dnia na dzień: pierwsze 2 posiłki dziennie dają po +0.35% (łącznie +0.70% + 0.30% za spacer = 1% dziennie -> 100 dni)
+            if (item.isMeal) {
+                gameState.mealsToday += 1;
+                if (gameState.mealsToday <= 2) {
+                    gameState.growthPercent = Math.min(100, +(gameState.growthPercent + 0.35).toFixed(2));
+                }
+            }
+
+            playSound('eat');
+            spawnParticles(item.icon, 6);
+            triggerCatAnimation('eat');
+            saveGame();
+            updateAllUI();
+            showToast(`Podano: ${item.name} (${item.cost > 0 ? '-' + item.cost + ' 🪙' : 'Gratis'})`, item.icon);
+        }
+
+        function washCat() {
+            if (guardWalkingBlock()) return;
+            gameState.clean = Math.min(100, gameState.clean + 65);
+            playSound('bubbles');
+            spawnParticles('🫧', 14);
+            triggerCatAnimation('shake');
+            saveGame();
+            updateAllUI();
+            showToast('Kąpiel w pianie zmyła cały brud!', '🫧');
+        }
+
+        function dryCat() {
+            if (guardWalkingBlock()) return;
+            gameState.clean = Math.min(100, gameState.clean + 20);
+            playSound('purr');
+            spawnParticles('💨', 8);
+            triggerCatAnimation('shake');
+            saveGame();
+            updateAllUI();
+            showToast('Futerko wysuszone!', '💨');
+        }
+
+        function brushCat() {
+            if (guardWalkingBlock()) return;
+            gameState.clean = Math.min(100, gameState.clean + 30);
+            gameState.play = Math.min(100, gameState.play + 8);
+            playSound('purr');
+            spawnParticles('✨', 10);
+            triggerCatAnimation('purr');
+            saveGame();
+            updateAllUI();
+            showToast('Futerko wyczesane i lśniące!', '🪮');
+        }
+
+        function performTrick(trickName) {
+            if (guardWalkingBlock()) return;
+            const now = Date.now();
+            if (now - lastTrickTime < 1500) return; // krótka pauza między animacjami
+            lastTrickTime = now;
+
+            const tricks = {
+                sit:  { coins: 4, play: 15, label: 'Siad! (+4 🪙)' },
+                paw:  { coins: 5, play: 18, label: 'Podaj łapkę! (+5 🪙)' },
+                flip: { coins: 7, play: 22, label: 'Salto 360°! (+7 🪙)' }
+            };
+
+            const t = tricks[trickName];
+            gameState.coins += t.coins;
+            gameState.play = Math.min(100, gameState.play + t.play);
+            // Zabawa lekko brudzi futerko
+            gameState.clean = Math.max(5, gameState.clean - 4);
+
+            playSound('coin');
+            spawnParticles('🪙', 5);
+            triggerCatAnimation(trickName);
+            saveGame();
+            updateAllUI();
+            showToast(t.label, '🎉');
+        }
+
+        // =====================================================================
+        // 8. MINI-GRA SUDOKU (ŁATWE 4x4 ZA +40 MONETEK)
+        // =====================================================================
+        let sudokuSolution = [];
+        let sudokuBoard = [];
+        let sudokuFixed = [];
+        let selectedSudokuCell = -1;
+
+        function openSudokuModal() {
+            if (guardWalkingBlock()) return;
+            generateNewSudoku();
+            document.getElementById('sudokuModal').classList.remove('hidden');
+        }
+
+        function closeSudokuModal() {
+            document.getElementById('sudokuModal').classList.add('hidden');
+        }
+
+        function generateNewSudoku() {
+            const nums = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
+            const [a, b, c, d] = nums;
+            const templates = [
+                [a, b, c, d,  c, d, a, b,  b, a, d, c,  d, c, b, a],
+                [a, b, c, d,  d, c, b, a,  b, a, d, c,  c, d, a, b]
+            ];
+            sudokuSolution = templates[Math.floor(Math.random() * templates.length)];
+            sudokuBoard = [...sudokuSolution];
+            sudokuFixed = new Array(16).fill(true);
+
+            const indices = Array.from({ length: 16 }, (_, i) => i).sort(() => Math.random() - 0.5);
+            for (let i = 0; i < 6; i++) {
+                const idx = indices[i];
+                sudokuBoard[idx] = 0;
+                sudokuFixed[idx] = false;
+            }
+            selectedSudokuCell = sudokuBoard.findIndex(v => v === 0);
+            renderSudokuGrid();
+        }
+
+        function renderSudokuGrid() {
+            const grid = document.getElementById('sudokuGrid');
+            grid.innerHTML = sudokuBoard.map((val, idx) => {
+                const isFixed = sudokuFixed[idx];
+                const isSelected = idx === selectedSudokuCell;
+                const col = idx % 4;
+                const row = Math.floor(idx / 4);
+                const borderRight = col === 1 ? 'mr-1.5' : '';
+                const borderBottom = row === 1 ? 'mb-1.5' : '';
+
+                let bgClass = isFixed ? 'bg-slate-800 text-slate-300' : 'bg-slate-900 text-sky-400 cursor-pointer';
+                if (isSelected && !isFixed) bgClass = 'bg-sky-500/25 border-2 border-sky-400 text-white';
+
+                return `
+                    <div onclick="selectSudokuCell(${idx})" class="w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${bgClass} ${borderRight} ${borderBottom} transition">
+                        ${val > 0 ? val : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectSudokuCell(idx) {
+            if (sudokuFixed[idx]) return;
+            selectedSudokuCell = idx;
+            renderSudokuGrid();
+        }
+
+        function inputSudokuNumber(num) {
+            if (selectedSudokuCell < 0 || sudokuFixed[selectedSudokuCell]) return;
+            sudokuBoard[selectedSudokuCell] = num;
+            renderSudokuGrid();
+        }
+
+        function checkSudokuSolution() {
+            if (sudokuBoard.includes(0)) {
+                showToast('Uzupełnij wszystkie puste kratki!', '🧩');
+                return;
+            }
+
+            const isValidGroup = (arr) => {
+                const s = new Set(arr);
+                return s.size === 4 && !s.has(0);
+            };
+
+            for (let i = 0; i < 4; i++) {
+                const row = [sudokuBoard[i*4], sudokuBoard[i*4+1], sudokuBoard[i*4+2], sudokuBoard[i*4+3]];
+                const col = [sudokuBoard[i], sudokuBoard[i+4], sudokuBoard[i+8], sudokuBoard[i+12]];
+                if (!isValidGroup(row) || !isValidGroup(col)) {
+                    showToast('Coś się powtarza w wierszu lub kolumnie – popraw!', '⚠️');
+                    return;
+                }
+            }
+
+            const boxes = [
+                [0, 1, 4, 5], [2, 3, 6, 7],
+                [8, 9, 12, 13], [10, 11, 14, 15]
+            ];
+            for (const box of boxes) {
+                if (!isValidGroup(box.map(idx => sudokuBoard[idx]))) {
+                    showToast('Sprawdź kwadraty 2×2 – cyfry nie mogą się powtarzać!', '⚠️');
+                    return;
+                }
+            }
+
+            gameState.coins += 40;
+            gameState.play = Math.min(100, gameState.play + 30);
+            playSound('coin');
+            spawnParticles('🪙', 12);
+            saveGame();
+            updateAllUI();
+            closeSudokuModal();
+            showToast('Brawo! Rozwiązano Sudoku: +40 🪙 i +30% Zabawy!', '🏆');
+        }
+
+        // =====================================================================
+        // 9. NAWIGACJA ZAKŁADEK I AKTUALIZACJA INTERFEJSU
+        // =====================================================================
+        function switchTab(tabName) {
+            currentTab = tabName;
+            ['walk', 'kitchen', 'home', 'groom', 'play'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${t}`);
+                if (t !== 'home') {
+                    btn.classList.remove('text-sky-400');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            if (tabName !== 'home') {
+                const activeBtn = document.getElementById(`nav-${tabName}`);
+                activeBtn.classList.remove('text-slate-400');
+                activeBtn.classList.add('text-sky-400');
+            }
+
+            updateSceneEnvironment();
+            updateAllUI();
+        }
+
+        let toastTimer = null;
+        function showToast(text, icon = '🐾') {
+            const banner = document.getElementById('toastBanner');
+            document.getElementById('toastText').textContent = text;
+            document.getElementById('toastIcon').textContent = icon;
+
+            banner.classList.remove('opacity-0', '-translate-y-2');
+            banner.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.remove('opacity-100', 'translate-y-0');
+                banner.classList.add('opacity-0', '-translate-y-2');
+            }, 3000);
+        }
+
+        function spawnParticles(emoji, count) {
+            const layer = document.getElementById('particlesLayer');
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.textContent = emoji;
+                el.className = 'absolute text-2xl pointer-events-none transition-all duration-1000 ease-out';
+                el.style.left = `${35 + Math.random() * 30}%`;
+                el.style.top = `${38 + Math.random() * 20}%`;
+                el.style.opacity = '1';
+                layer.appendChild(el);
+
+                requestAnimationFrame(() => {
+                    el.style.transform = `translate(${(Math.random() - 0.5) * 120}px, ${-70 - Math.random() * 80}px) scale(1.3)`;
+                    el.style.opacity = '0';
+                });
+
+                setTimeout(() => el.remove(), 1050);
+            }
+        }
+
+        function updateAllUI() {
+            if (!gameState) return;
+
+            // Górny pasek: 4 paski potrzeb + monetki
+            document.getElementById('barFood').style.width = `${Math.round(gameState.food)}%`;
+            document.getElementById('barWalk').style.width = `${Math.round(gameState.walk)}%`;
+            document.getElementById('barClean').style.width = `${Math.round(gameState.clean)}%`;
+            document.getElementById('barPlay').style.width = `${Math.round(gameState.play)}%`;
+            document.getElementById('coinsDisplay').textContent = gameState.coins;
+
+            // Czerwone ostrzeżenie, gdy któryś pasek spada poniżej 25%
+            document.getElementById('barFood').className = `h-full transition-all duration-300 ${gameState.food < 25 ? 'bg-rose-500 animate-pulse' : 'bg-amber-400'}`;
+            document.getElementById('barWalk').className = `h-full transition-all duration-300 ${gameState.walk < 25 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-400'}`;
+            document.getElementById('barClean').className = `h-full transition-all duration-300 ${gameState.clean < 25 ? 'bg-rose-500 animate-pulse' : 'bg-sky-400'}`;
+            document.getElementById('barPlay').className = `h-full transition-all duration-300 ${gameState.play < 25 ? 'bg-rose-500 animate-pulse' : 'bg-pink-400'}`;
+
+            // Kropka brudu na ikonie higieny
+            const dirtyDot = document.getElementById('dirtyDotBadge');
+            if (gameState.clean < 55) dirtyDot.classList.remove('hidden');
+            else dirtyDot.classList.add('hidden');
+
+            // Statystyki środkowe (Kotek 360°)
+            const stats = getGrowthStats();
+            const breed = CAT_BREEDS.find(b => b.id === gameState.breedId) || CAT_BREEDS[0];
+
+            document.getElementById('homeCatName').textContent = gameState.name;
+            document.getElementById('homeStageBadge').textContent = stats.stageName;
+            document.getElementById('homeBreedName').textContent = breed.name;
+            document.getElementById('homeAge').textContent = `${stats.ageDays} ${stats.ageDays === 1 ? 'dzień' : 'dni'}`;
+            document.getElementById('homeWeight').textContent = `${stats.weight.toFixed(2)} kg`;
+            document.getElementById('homeGrowthText').textContent = `Wzrost: ${stats.progressPercent}%`;
+            document.getElementById('homeGrowthBar').style.width = `${stats.progressPercent}%`;
+
+            // Nastrój i podpowiedź czego kotek wymaga
+            let moodText = 'Super 😊';
+            let moodColor = 'text-emerald-400';
+            let hintText = '✨ Kotek jest zadbany i szczęśliwy!';
+
+            if (isCurrentlyWalking()) {
+                moodText = 'Spacer 🌳';
+                moodColor = 'text-sky-400';
+                hintText = '🦮 Kotek zwiedza teraz Kraków!';
+            } else if (gameState.food < 35) {
+                moodText = 'Głodny 😿';
+                moodColor = 'text-rose-400';
+                hintText = '🍖 Nakarm kotka w zakładce Kuchnia!';
+            } else if (gameState.walk < 35) {
+                moodText = 'Chce wyjść 🌳';
+                moodColor = 'text-amber-400';
+                hintText = '🌳 Wyślij kotka na codzienny spacer!';
+            } else if (gameState.clean < 50) {
+                moodText = 'Brudny 🐾';
+                moodColor = 'text-amber-400';
+                hintText = '🛁 Futerko jest brudne – czas na kąpiel!';
+            } else if (gameState.play < 40) {
+                moodText = 'Znudzony 🧶';
+                moodColor = 'text-pink-400';
+                hintText = '🧶 Pobaw się z kotkiem w zakładce Zabawa!';
+            }
+
+            const moodEl = document.getElementById('homeMood');
+            moodEl.textContent = moodText;
+            moodEl.className = `text-sm font-black mt-0.5 ${moodColor}`;
+            document.getElementById('homeNeedHint').textContent = hintText;
+
+            // Zakładka Kuchnia
+            document.getElementById('dailyMealsBadge').textContent = `Posiłki: ${Math.min(2, gameState.mealsToday)}/2`;
+
+            // Zakładka Spacer
+            document.getElementById('dailyWalkBadge').textContent = `Dziś: ${Math.min(1, gameState.walksToday)}/1`;
+            const walkBanner = document.getElementById('walkingBanner');
+            const startWalkBtn = document.getElementById('startWalkBtn');
+
+            if (isCurrentlyWalking()) {
+                walkBanner.classList.remove('hidden');
+                startWalkBtn.disabled = true;
+                startWalkBtn.classList.add('opacity-50');
+                const remMs = Math.max(0, gameState.walkEndTime - Date.now());
+                const hrs = String(Math.floor(remMs / 3600000)).padStart(2, '0');
+                const mins = String(Math.floor((remMs % 3600000) / 60000)).padStart(2, '0');
+                const secs = String(Math.floor((remMs % 60000) / 1000)).padStart(2, '0');
+                document.getElementById('walkTimerDisplay').textContent = `${hrs}:${mins}:${secs}`;
+            } else {
+                walkBanner.classList.add('hidden');
+                startWalkBtn.disabled = false;
+                startWalkBtn.classList.remove('opacity-50');
+            }
+
+            // Zakładka Higiena
+            const cleanPct = Math.round(gameState.clean);
+            document.getElementById('cleanPercentBadge').textContent = `Czystość: ${cleanPct}%`;
+            document.getElementById('groomStatusText').textContent = cleanPct < 55
+                ? 'Kotek jest brudny po spacerze lub zabawie – umyj go!'
+                : 'Futerko jest czyste, miękkie i lśniące!';
+
+            updateCatAppearance3D();
+        }
+
+        // =====================================================================
+        // 10. SCENA 3D (THREE.JS) - MODEL KOTKA, OBRÓT 360° I ANIMACJE
+        // =====================================================================
+        let scene, camera, renderer, catGroup, headGroup, tailGroup, rightPaw;
+        let mudSpotsGroup, floorMesh;
+        let targetRotationY = 0.25;
+        let currentRotationY = 0.25;
+        let isDragging = false;
+        let prevPointerX = 0;
+        let lastTapTime = 0;
+        let activeAnim = { type: 'idle', timer: 0 };
+
+        function initThreeScene() {
+            const container = document.getElementById('canvasWrapper');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.045);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 1.65, 5.2);
+            camera.lookAt(0, 0.85, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.95);
+            dirLight.position.set(3.5, 6, 4.5);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+            rimLight.position.set(-4, 3, -4);
+            scene.add(rimLight);
+
+            const floorGeo = new THREE.CylinderGeometry(2.4, 2.6, 0.25, 48);
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+            floorMesh = new THREE.Mesh(floorGeo, floorMat);
+            floorMesh.position.y = -0.12;
+            floorMesh.receiveShadow = true;
+            scene.add(floorMesh);
+
+            buildCat3DModel('british');
+
+            const domEl = renderer.domElement;
+            const onPointerDown = (clientX) => {
+                isDragging = true;
+                prevPointerX = clientX;
+                const now = Date.now();
+                if (now - lastTapTime < 300) {
+                    petCat();
+                }
+                lastTapTime = now;
+            };
+
+            const onPointerMove = (clientX) => {
+                if (!isDragging) return;
+                const deltaX = clientX - prevPointerX;
+                targetRotationY += deltaX * 0.012;
+                prevPointerX = clientX;
+            };
+
+            const onPointerUp = () => { isDragging = false; };
+
+            domEl.addEventListener('mousedown', e => onPointerDown(e.clientX));
+            window.addEventListener('mousemove', e => onPointerMove(e.clientX));
+            window.addEventListener('mouseup', onPointerUp);
+
+            domEl.addEventListener('touchstart', e => {
+                if (e.touches.length > 0) onPointerDown(e.touches[0].clientX);
+            }, { passive: true });
+            domEl.addEventListener('touchmove', e => {
+                if (e.touches.length > 0) onPointerMove(e.touches[0].clientX);
+            }, { passive: true });
+            domEl.addEventListener('touchend', onPointerUp);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function petCat() {
+            if (!gameState || guardWalkingBlock()) return;
+            gameState.play = Math.min(100, gameState.play + 4);
+            playSound('purr');
+            spawnParticles('💖', 5);
+            triggerCatAnimation('purr');
+            saveGame();
+            updateAllUI();
+        }
+
+        function buildCat3DModel(breedId) {
+            if (catGroup) scene.remove(catGroup);
+
+            const breed = CAT_BREEDS.find(b => b.id === breedId) || CAT_BREEDS[0];
+            catGroup = new THREE.Group();
+
+            const furMat = new THREE.MeshStandardMaterial({ color: breed.bodyColor, roughness: 0.78 });
+            const secMat = new THREE.MeshStandardMaterial({ color: breed.secondaryColor, roughness: 0.75 });
+            const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.6 });
+            const noseMat = new THREE.MeshStandardMaterial({ color: breed.noseColor, roughness: 0.4 });
+            const eyeMat = new THREE.MeshStandardMaterial({ color: breed.eyeColor, roughness: 0.15 });
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+            const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+            // Tułów
+            const bodyGeo = new THREE.SphereGeometry(0.68, 32, 32);
+            bodyGeo.scale(breed.chubby, 1.18, 1.05);
+            const bodyMesh = new THREE.Mesh(bodyGeo, furMat);
+            bodyMesh.position.set(0, 0.78, 0);
+            bodyMesh.castShadow = true;
+            catGroup.add(bodyMesh);
+
+            // Brzuszek
+            const chestGeo = new THREE.SphereGeometry(0.52, 24, 24);
+            chestGeo.scale(0.95, 1.1, 0.85);
+            const chestMesh = new THREE.Mesh(chestGeo, breed.id === 'siamese' ? furMat : secMat);
+            chestMesh.position.set(0, 0.82, 0.28);
+            catGroup.add(chestMesh);
+
+            if (breed.id === 'calico') {
+                const patchMat = new THREE.MeshStandardMaterial({ color: breed.patchColor, roughness: 0.8 });
+                const p1 = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), secMat);
+                p1.position.set(0.45, 0.9, -0.1);
+                const p2 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), patchMat);
+                p2.position.set(-0.42, 0.72, 0.15);
+                catGroup.add(p1, p2);
+            }
+
+            // Głowa
+            headGroup = new THREE.Group();
+            headGroup.position.set(0, 1.62, 0.14);
+
+            const headGeo = new THREE.SphereGeometry(0.62, 32, 32);
+            headGeo.scale(breed.chubby * 1.06, 0.96, 0.98);
+            const headMesh = new THREE.Mesh(headGeo, breed.id === 'siamese' ? secMat : furMat);
+            headMesh.castShadow = true;
+            headGroup.add(headMesh);
+
+            // Policzki
+            const cheekGeo = new THREE.SphereGeometry(0.24, 20, 20);
+            const leftCheek = new THREE.Mesh(cheekGeo, secMat);
+            leftCheek.position.set(-0.18, -0.14, 0.48);
+            const rightCheek = new THREE.Mesh(cheekGeo, secMat);
+            rightCheek.position.set(0.18, -0.14, 0.48);
+            headGroup.add(leftCheek, rightCheek);
+
+            // Nosek
+            const noseGeo = new THREE.SphereGeometry(0.085, 16, 16);
+            noseGeo.scale(1.2, 0.85, 0.8);
+            const noseMesh = new THREE.Mesh(noseGeo, noseMat);
+            noseMesh.position.set(0, -0.04, 0.61);
+            headGroup.add(noseMesh);
+
+            // Oczy
+            const createEye = (xSign) => {
+                const eg = new THREE.Group();
+                eg.position.set(xSign * 0.24, 0.1, 0.52);
+                eg.rotation.y = xSign * 0.25;
+                const iris = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 20), eyeMat);
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), pupilMat);
+                pupil.scale.set(0.85, 1.15, 0.6);
+                pupil.position.set(0, 0, 0.09);
+                const glint = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), whiteMat);
+                glint.position.set(-0.04, 0.045, 0.125);
+                eg.add(iris, pupil, glint);
+                return eg;
+            };
+            headGroup.add(createEye(-1), createEye(1));
+
+            // Uszy
+            const createEar = (xSign) => {
+                const eg = new THREE.Group();
+                eg.position.set(xSign * 0.36, 0.48, 0.02);
+                eg.rotation.z = -xSign * 0.32;
+                const outer = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 20), breed.id === 'siamese' ? secMat : furMat);
+                const inner = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 16), pinkMat);
+                inner.position.set(0, -0.02, 0.06);
+                eg.add(outer, inner);
+                return eg;
+            };
+            headGroup.add(createEar(-1), createEar(1));
+
+            // Wąsy
+            const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+            [-1, 1].forEach(side => {
+                [-0.1, -0.17].forEach((wy, idx) => {
+                    const wGeo = new THREE.CylinderGeometry(0.008, 0.004, 0.42, 8);
+                    wGeo.rotateZ(Math.PI / 2);
+                    const wMesh = new THREE.Mesh(wGeo, whiskerMat);
+                    wMesh.position.set(side * 0.42, wy, 0.5);
+                    wMesh.rotation.z = side * (idx === 0 ? 0.12 : -0.08);
+                    headGroup.add(wMesh);
+                });
+            });
+
+            catGroup.add(headGroup);
+
+            // Łapki
+            const pawMat = breed.id === 'siamese' ? secMat : furMat;
+            const createPaw = (x, y, z, radius = 0.18, height = 0.45) => {
+                const pg = new THREE.Group();
+                pg.position.set(x, y, z);
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.85, radius, height, 18), pawMat);
+                const foot = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.08, 18, 18), secMat);
+                foot.scale.set(1, 0.65, 1.25);
+                foot.position.set(0, -height / 2 + 0.04, 0.05);
+                pg.add(leg, foot);
+                return pg;
+            };
+
+            const leftPaw = createPaw(-0.3, 0.28, 0.42);
+            rightPaw = createPaw(0.3, 0.28, 0.42);
+            const backLeft = createPaw(-0.46, 0.24, -0.22, 0.22, 0.38);
+            const backRight = createPaw(0.46, 0.24, -0.22, 0.22, 0.38);
+            catGroup.add(leftPaw, rightPaw, backLeft, backRight);
+
+            // Ogon
+            tailGroup = new THREE.Group();
+            tailGroup.position.set(0, 0.42, -0.58);
+            const tailCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 0.25, -0.35),
+                new THREE.Vector3(0.15, 0.65, -0.45),
+                new THREE.Vector3(0.22, 0.95, -0.3)
+            ]);
+            const tailGeo = new THREE.TubeGeometry(tailCurve, 24, 0.13, 16, false);
+            const tailMesh = new THREE.Mesh(tailGeo, pawMat);
+            const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), pawMat);
+            tailTip.position.set(0.22, 0.95, -0.3);
+            tailGroup.add(tailMesh, tailTip);
+            catGroup.add(tailGroup);
+
+            // Błoto (widoczne gdy czystość < 60%)
+            mudSpotsGroup = new THREE.Group();
+            const mudMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
+            [
+                [0.42, 0.75, 0.45, 0.16],
+                [-0.38, 0.55, 0.48, 0.14],
+                [0.15, 0.35, 0.62, 0.13],
+                [-0.25, 1.55, 0.52, 0.11],
+                [0.35, 1.48, 0.48, 0.1]
+            ].forEach(([mx, my, mz, mr]) => {
+                const spot = new THREE.Mesh(new THREE.SphereGeometry(mr, 12, 12), mudMat);
+                spot.scale.set(1, 1, 0.4);
+                spot.position.set(mx, my, mz);
+                mudSpotsGroup.add(spot);
+            });
+            mudSpotsGroup.visible = false;
+            catGroup.add(mudSpotsGroup);
+
+            scene.add(catGroup);
+            updateCatAppearance3D();
+        }
+
+        function updateCatAppearance3D() {
+            if (!catGroup) return;
+            if (!gameState) {
+                catGroup.scale.set(0.85, 0.85, 0.85);
+                if (mudSpotsGroup) mudSpotsGroup.visible = false;
+                return;
+            }
+            const stats = getGrowthStats();
+            catGroup.scale.set(stats.modelScale, stats.modelScale, stats.modelScale);
+            if (mudSpotsGroup) mudSpotsGroup.visible = gameState.clean < 60;
+        }
+
+        function updateSceneEnvironment() {
+            if (!scene) return;
+            if (currentTab === 'walk') {
+                const skyHex = krakowWeather.isWet ? 0x334155 : (krakowWeather.isDay ? 0x0284c7 : 0x090d16);
+                scene.background = new THREE.Color(skyHex);
+                scene.fog.color = new THREE.Color(skyHex);
+                floorMesh.material.color = new THREE.Color(krakowWeather.isWet ? 0x3f6212 : 0x16a34a);
+            } else {
+                scene.background = new THREE.Color(0x0f172a);
+                scene.fog.color = new THREE.Color(0x0f172a);
+                floorMesh.material.color = new THREE.Color(0x1e293b);
+            }
+        }
+
+        function triggerCatAnimation(type) {
+            activeAnim = { type, timer: 1.0 };
+        }
+
+        function animateLoop() {
+            requestAnimationFrame(animateLoop);
+            const time = performance.now() * 0.001;
+
+            if (catGroup) {
+                currentRotationY += (targetRotationY - currentRotationY) * 0.12;
+                catGroup.rotation.y = currentRotationY;
+
+                const breathe = Math.sin(time * 2.4) * 0.025;
+                catGroup.position.y = 0;
+                catGroup.rotation.x = 0;
+                catGroup.rotation.z = 0;
+
+                if (headGroup) {
+                    headGroup.position.y = 1.62 + breathe;
+                    headGroup.rotation.z = Math.sin(time * 1.3) * 0.04;
+                    headGroup.rotation.x = 0;
+                }
+                if (tailGroup) tailGroup.rotation.z = Math.sin(time * 3.2) * 0.25;
+                if (rightPaw) {
+                    rightPaw.rotation.x = 0;
+                    rightPaw.position.y = 0.28;
+                }
+
+                if (activeAnim.timer > 0) {
+                    activeAnim.timer -= 0.018;
+                    const p = Math.sin(activeAnim.timer * Math.PI);
+
+                    if (activeAnim.type === 'eat' && headGroup) {
+                        headGroup.rotation.x = p * 0.45;
+                        headGroup.position.y = 1.62 - p * 0.18;
+                    } else if (activeAnim.type === 'sit') {
+                        catGroup.position.y = -p * 0.16;
+                    } else if (activeAnim.type === 'paw' && rightPaw) {
+                        rightPaw.rotation.x = -p * 1.35;
+                        rightPaw.position.y = 0.28 + p * 0.32;
+                    } else if (activeAnim.type === 'flip') {
+                        catGroup.position.y = p * 1.15;
+                        catGroup.rotation.x = (1 - activeAnim.timer) * Math.PI * 2;
+                    } else if (activeAnim.type === 'shake') {
+                        catGroup.rotation.z = Math.sin(time * 35) * 0.15 * p;
+                    } else if (activeAnim.type === 'purr' && headGroup) {
+                        headGroup.rotation.z = Math.sin(time * 10) * 0.14 * p;
+                    }
+                }
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // =====================================================================
+        // 11. START APLIKACJI (WCZYTANIE ZAPISANEJ GRY LUB EKRAN ADOPCJI)
+        // =====================================================================
+        window.onload = function () {
+            initThreeScene();
+            fetchKrakowWeather();
+            animateLoop();
+
+            if (loadGame() && gameState) {
+                if (gameState.isDead) {
+                    showDeathScreen();
+                } else {
+                    buildCat3DModel(gameState.breedId);
+                    switchTab('home');
+                    processRealTimeElapsed();
+                }
+            } else {
+                document.getElementById('adoptionScreen').classList.remove('hidden');
+                renderBreedSelection();
+            }
+
+            // Aktualizacja liczników czasu rzeczywistego co sekundę
+            setInterval(() => {
+                if (gameState && !gameState.isDead) {
+                    processRealTimeElapsed();
+                }
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
